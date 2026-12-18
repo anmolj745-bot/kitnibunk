@@ -38,7 +38,9 @@ input{width:100%;min-height:44px;font:16px Inter,sans-serif;padding:8px 10px;bor
 input.name{font-weight:700}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
 .del{width:44px;height:44px;border:0;background:transparent;color:var(--mut);font-size:22px;cursor:pointer;border-radius:10px}
-.res{margin-top:10px;font-weight:700}
+.nm{display:block;font:400 22px/1.2 "Archivo Black",Impact,sans-serif;overflow-wrap:anywhere}
+.res{margin-top:4px;font-weight:700;font-size:18px}
+.tt label{display:block;margin-top:8px}
 .res.ok{color:var(--ok)}.res.bad{color:var(--bad)}
 .res small{display:block;font-weight:400;color:var(--mut)}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
@@ -84,7 +86,7 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(-
 <body>
 <main>
   <h1>Kitni bunk kar sakta hoon?</h1>
-  <ol class="steps"><li>Subject ka naam likho</li><li>Kitni classes gaye, kitni hui, daalo</li><li>Hisaab turant dikhega 👇</li></ol>
+  <ol class="steps" id="steps"><li>Subject ka naam likho</li><li>Kitni classes gaye, kitni hui, daalo</li><li>Hisaab turant dikhega 👇</li></ol>
 
   <section class="hero" aria-live="polite">
     <span>Overall attendance</span>
@@ -205,14 +207,18 @@ function rank(st){const r=st.N?st.bunks/st.N:0;return r===0?'Sincere Topper 🤓
 function renderList(){
   $('list').innerHTML=state.subs.map((s,i)=>`
   <div class="sub-card">
-    <div class="row"><input class="name" id="name${i}" data-i="${i}" data-k="name" value="${esc(s.name)}" aria-label="Subject name" placeholder="Subject"><button class="del" data-del="${i}" aria-label="Delete ${esc(s.name)}">×</button></div>
-    <div class="nums">
-      <div><label for="a${i}">Attended</label><input id="a${i}" data-i="${i}" data-k="a" type="number" inputmode="numeric" min="0" value="${s.a}"></div>
-      <div><label for="n${i}">Total classes</label><input id="n${i}" data-i="${i}" data-k="n" type="number" inputmode="numeric" min="0" value="${s.n}"></div>
-    </div>
-    <div class="quick"><button class="go" data-qgo="${i}" aria-label="${esc(s.name)}: class attend ki">✓ Aaj gaya</button><button data-qskip="${i}" aria-label="${esc(s.name)}: class bunk ki">✗ Bunk kiya</button></div>
-    <details class="tt"><summary>📅 Timetable${s.days.some(x=>x)?' ✓':''}</summary><div class="days"><label>Kis din class hai? (tap karo)</label>${DAYS.map((d,j)=>`<button data-i="${i}" data-day="${j}" class="${s.days[j]?'on':''}" aria-label="${d}: ${s.days[j]} classes">${d}${s.days[j]>1?' ×'+s.days[j]:''}</button>`).join('')}</div></details>
+    <b class="nm" id="nm${i}">${esc(s.name)||'Naya subject'}</b>
     <div class="res" id="res${i}"></div>
+    <div class="quick"><button class="go" data-qgo="${i}" aria-label="${esc(s.name)}: class attend ki">✓ Aaj gaya</button><button data-qskip="${i}" aria-label="${esc(s.name)}: class bunk ki">✗ Bunk kiya</button></div>
+    <details class="tt"${s.n?'':' open'}><summary>✏️ Edit</summary>
+      <label for="name${i}">Subject ka naam</label>
+      <div class="row"><input class="name" id="name${i}" data-i="${i}" data-k="name" value="${esc(s.name)}" placeholder="Jaise Maths"><button class="del" data-del="${i}" aria-label="Delete ${esc(s.name)}">🗑️</button></div>
+      <div class="nums">
+        <div><label for="a${i}">Kitni gaye</label><input id="a${i}" data-i="${i}" data-k="a" type="number" inputmode="numeric" min="0" value="${s.a}"></div>
+        <div><label for="n${i}">Kitni hui</label><input id="n${i}" data-i="${i}" data-k="n" type="number" inputmode="numeric" min="0" value="${s.n}"></div>
+      </div>
+      <div class="days"><label>Kis din class hai? (optional)</label>${DAYS.map((d,j)=>`<button data-i="${i}" data-day="${j}" class="${s.days[j]?'on':''}" aria-label="${d}: ${s.days[j]} classes">${d}${s.days[j]>1?' ×'+s.days[j]:''}</button>`).join('')}</div>
+    </details>
   </div>`).join('');
   update();
 }
@@ -227,6 +233,7 @@ function update(){
     $('roast').textContent=l[Math.floor(st.pct*10)%l.length]} // stable pick, so it doesn't flicker while typing
   else{$('ovPct').textContent='–';$('ovBar').style.width='0';$('ovMsg').textContent='';$('roast').textContent=''}
   $('sampleBar').hidden=!state.isSample;
+  $('steps').hidden=!state.isSample&&state.subs.some(s=>s.n>0); // guide only until real data exists
   renderPlan();renderLb();
   $('share').href='https://wa.me/?text='+encodeURIComponent('Bhai yeh dekh, batata hai kitni classes bunk kar sakte hain 75% bachake 😎 '+location.href.split('#')[0]);
   save();
@@ -289,7 +296,7 @@ $('exNew').addEventListener('click',()=>{let i;do{i=Math.floor(Math.random()*EXC
 $('exCopy').addEventListener('click',()=>{if(exI<0){$('exMsg').textContent='Pehle bahana banao';return}copy(EXCUSES[exI],$('exMsg'),'Copy ho gaya 😉')});
 
 $('dpick').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=+b.dataset.d;renderPlan()});
-$('list').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(!k)return;state.subs[i][k]=k==='name'?t.value:Math.max(0,parseInt(t.value,10)||0);state.isSample=false;update()});
+$('list').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(!k)return;state.subs[i][k]=k==='name'?t.value:Math.max(0,parseInt(t.value,10)||0);if(k==='name')$('nm'+i).textContent=t.value||'Naya subject';state.isSample=false;update()});
 // Number boxes: select on focus so typing replaces the old value.
 $('list').addEventListener('focusin',e=>{if(e.target.type==='number')e.target.select()});
 $('list').addEventListener('click',e=>{const q=e.target.closest('[data-qgo],[data-qskip]');if(q){const s=state.subs[+(q.dataset.qgo??q.dataset.qskip)];s.n++;if(q.dataset.qgo!==undefined)s.a++;state.isSample=false;return renderList()}});
@@ -299,8 +306,7 @@ $('reset').addEventListener('click',()=>{if(!resetArmed){resetArmed=true;$('rese
   resetArmed=false;$('reset').textContent='Sab clear karo';state.subs=[{name:'',a:0,n:0,days:[0,0,0,0,0,0]}];state.friends=[];state.isSample=false;renderList();$('name0').focus()});
 $('list').addEventListener('click',e=>{const t=e.target.closest('[data-day]');if(t){const s=state.subs[+t.dataset.i],j=+t.dataset.day,c=s.days[j]=(s.days[j]+1)%4;
   // update in place so the open timetable panel stays open
-  t.classList.toggle('on',c>0);t.textContent=DAYS[j]+(c>1?' ×'+c:'');t.setAttribute('aria-label',`${DAYS[j]}: ${c} classes`);
-  t.closest('details').querySelector('summary').textContent='📅 Timetable'+(s.days.some(x=>x)?' ✓':'');return update()}const d=e.target.closest('[data-del]');if(!d)return;state.subs.splice(+d.dataset.del,1);renderList()});
+  t.classList.toggle('on',c>0);t.textContent=DAYS[j]+(c>1?' ×'+c:'');t.setAttribute('aria-label',`${DAYS[j]}: ${c} classes`);return update()}const d=e.target.closest('[data-del]');if(!d)return;state.subs.splice(+d.dataset.del,1);renderList()});
 $('add').addEventListener('click',()=>{state.subs.push({name:'Naya subject',a:0,n:0,days:[0,0,0,0,0,0]});renderList();$('name'+(state.subs.length-1)).select()});
 $('tgtSel').addEventListener('change',e=>{state.p=+e.target.value;update()});
 
