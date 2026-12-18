@@ -49,7 +49,6 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(-
 .note{font-size:13px;opacity:.75;margin-top:22px}
 [hidden]{display:none!important}
 .steps{margin:0 0 20px;padding-left:22px;font-weight:600}.steps li{margin:2px 0}
-.sample{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px;font-weight:600}
 .quick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
 .quick button{min-height:48px;border-radius:12px;font:700 16px Inter,sans-serif;cursor:pointer;border:2px solid var(--line);background:transparent;color:var(--ink)}
 .quick .go{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
@@ -101,10 +100,6 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(-
     <select id="tgtSel"><option value="60">60%</option><option value="65">65%</option><option value="75">75%</option><option value="80">80%</option><option value="85">85%</option></select>
   </div>
 
-  <div class="sample" id="sampleBar" hidden>
-    <span>👀 Yeh sample data hai.</span>
-    <button class="btn" id="startOwn">Apna data daalo</button>
-  </div>
 
   <div id="list"></div>
 
@@ -115,7 +110,7 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(-
 
   <details class="box">
     <summary>Aaj kaunsi class chhodun? 🤔</summary>
-    <p class="hint">Pehle har subject ke 📅 Timetable mein din chuno, phir yahan din dekho.</p>
+    <p class="hint">Pehle har subject ke ✏️ Edit mein uske din chuno, phir yahan din dekho.</p>
     <div class="dpick" id="dpick" role="group" aria-label="Day"></div>
     <div id="planList"></div>
     <p class="verdict" id="dayVerdict"></p>
@@ -171,7 +166,8 @@ console.assert(canBunk(30,40,75)===0&&canBunk(33,40,75)===4&&mustAttend(20,30,75
 
 const KEY='bunk-calc-v1';
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat'];
-const sample={p:75,subs:[{name:'Maths',a:28,n:34,days:[1,0,1,0,1,0]},{name:'Physics',a:20,n:30,days:[0,1,0,1,0,1]},{name:'DSA',a:40,n:44,days:[1,1,0,0,2,0]}],me:'',friends:[],isSample:true};
+// New visitors start with one empty subject, ready to fill in.
+const sample={p:75,subs:[{name:'',a:0,n:0,days:[0,0,0,0,0,0]}],me:'',friends:[]};
 let day=(new Date().getDay()+6)%7; if(day>5)day=0; // Sunday -> show Monday
 let state;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
@@ -209,13 +205,13 @@ function renderList(){
   <div class="sub-card">
     <b class="nm" id="nm${i}">${esc(s.name)||'Naya subject'}</b>
     <div class="res" id="res${i}"></div>
-    <div class="quick"><button class="go" data-qgo="${i}" aria-label="${esc(s.name)}: class attend ki">✓ Aaj gaya</button><button data-qskip="${i}" aria-label="${esc(s.name)}: class bunk ki">✗ Bunk kiya</button></div>
+    <div class="quick"><button class="go" data-qgo="${i}" aria-label="${esc(s.name||'Naya subject')}: class attend ki">✓ Aaj gaya</button><button data-qskip="${i}" aria-label="${esc(s.name||'Naya subject')}: class bunk ki">✗ Bunk kiya</button></div>
     <details class="tt"${s.n?'':' open'}><summary>✏️ Edit</summary>
       <label for="name${i}">Subject ka naam</label>
-      <div class="row"><input class="name" id="name${i}" data-i="${i}" data-k="name" value="${esc(s.name)}" placeholder="Jaise Maths"><button class="del" data-del="${i}" aria-label="Delete ${esc(s.name)}">🗑️</button></div>
+      <div class="row"><input class="name" id="name${i}" data-i="${i}" data-k="name" value="${esc(s.name)}" placeholder="Jaise Maths"><button class="del" data-del="${i}" aria-label="Delete ${esc(s.name||'Naya subject')}">🗑️</button></div>
       <div class="nums">
-        <div><label for="a${i}">Kitni gaye</label><input id="a${i}" data-i="${i}" data-k="a" type="number" inputmode="numeric" min="0" value="${s.a}"></div>
-        <div><label for="n${i}">Kitni hui</label><input id="n${i}" data-i="${i}" data-k="n" type="number" inputmode="numeric" min="0" value="${s.n}"></div>
+        <div><label for="a${i}">Kitni gaye</label><input id="a${i}" data-i="${i}" data-k="a" type="number" inputmode="numeric" min="0" value="${s.n?s.a:''}" placeholder="jaise 28"></div>
+        <div><label for="n${i}">Kitni hui</label><input id="n${i}" data-i="${i}" data-k="n" type="number" inputmode="numeric" min="0" value="${s.n||''}" placeholder="jaise 34"></div>
       </div>
       <div class="days"><label>Kis din class hai? (optional)</label>${DAYS.map((d,j)=>`<button data-i="${i}" data-day="${j}" class="${s.days[j]?'on':''}" aria-label="${d}: ${s.days[j]} classes">${d}${s.days[j]>1?' ×'+s.days[j]:''}</button>`).join('')}</div>
     </details>
@@ -232,8 +228,7 @@ function update(){
     const band=st.pct>=p+15?'top':st.pct>=p+5?'safe':st.pct>=p?'edge':'low',l=ROASTS[band];
     $('roast').textContent=l[Math.floor(st.pct*10)%l.length]} // stable pick, so it doesn't flicker while typing
   else{$('ovPct').textContent='–';$('ovBar').style.width='0';$('ovMsg').textContent='';$('roast').textContent=''}
-  $('sampleBar').hidden=!state.isSample;
-  $('steps').hidden=!state.isSample&&state.subs.some(s=>s.n>0); // guide only until real data exists
+  $('steps').hidden=state.subs.some(s=>s.n>0); // guide only until real data exists
   renderPlan();renderLb();
   $('share').href='https://wa.me/?text='+encodeURIComponent('Bhai yeh dekh, batata hai kitni classes bunk kar sakte hain 75% bachake 😎 '+location.href.split('#')[0]);
   save();
@@ -296,14 +291,13 @@ $('exNew').addEventListener('click',()=>{let i;do{i=Math.floor(Math.random()*EXC
 $('exCopy').addEventListener('click',()=>{if(exI<0){$('exMsg').textContent='Pehle bahana banao';return}copy(EXCUSES[exI],$('exMsg'),'Copy ho gaya 😉')});
 
 $('dpick').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=+b.dataset.d;renderPlan()});
-$('list').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(!k)return;state.subs[i][k]=k==='name'?t.value:Math.max(0,parseInt(t.value,10)||0);if(k==='name')$('nm'+i).textContent=t.value||'Naya subject';state.isSample=false;update()});
+$('list').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(!k)return;state.subs[i][k]=k==='name'?t.value:Math.max(0,parseInt(t.value,10)||0);if(k==='name')$('nm'+i).textContent=t.value||'Naya subject';update()});
 // Number boxes: select on focus so typing replaces the old value.
 $('list').addEventListener('focusin',e=>{if(e.target.type==='number')e.target.select()});
-$('list').addEventListener('click',e=>{const q=e.target.closest('[data-qgo],[data-qskip]');if(q){const s=state.subs[+(q.dataset.qgo??q.dataset.qskip)];s.n++;if(q.dataset.qgo!==undefined)s.a++;state.isSample=false;return renderList()}});
-$('startOwn').addEventListener('click',()=>{state.subs=[{name:'',a:0,n:0,days:[0,0,0,0,0,0]}];state.isSample=false;renderList();$('name0').focus()});
+$('list').addEventListener('click',e=>{const q=e.target.closest('[data-qgo],[data-qskip]');if(q){const s=state.subs[+(q.dataset.qgo??q.dataset.qskip)];s.n++;if(q.dataset.qgo!==undefined)s.a++;return renderList()}});
 let resetArmed=false;
 $('reset').addEventListener('click',()=>{if(!resetArmed){resetArmed=true;$('reset').textContent='Pakka? Dobara dabao';setTimeout(()=>{resetArmed=false;$('reset').textContent='Sab clear karo'},4000);return}
-  resetArmed=false;$('reset').textContent='Sab clear karo';state.subs=[{name:'',a:0,n:0,days:[0,0,0,0,0,0]}];state.friends=[];state.isSample=false;renderList();$('name0').focus()});
+  resetArmed=false;$('reset').textContent='Sab clear karo';state.subs=[{name:'',a:0,n:0,days:[0,0,0,0,0,0]}];state.friends=[];renderList();$('name0').focus()});
 $('list').addEventListener('click',e=>{const t=e.target.closest('[data-day]');if(t){const s=state.subs[+t.dataset.i],j=+t.dataset.day,c=s.days[j]=(s.days[j]+1)%4;
   // update in place so the open timetable panel stays open
   t.classList.toggle('on',c>0);t.textContent=DAYS[j]+(c>1?' ×'+c:'');t.setAttribute('aria-label',`${DAYS[j]}: ${c} classes`);return update()}const d=e.target.closest('[data-del]');if(!d)return;state.subs.splice(+d.dataset.del,1);renderList()});
